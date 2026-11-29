@@ -1,8 +1,8 @@
-# API REST de Gerenciamento de Chamados
+# API REST de Gerenciamento de Chamados — Trabalho 02
 
 Trabalho da disciplina **Linguagens para Aplicação Comercial** (Java, Spring Boot e JSON).
 
-A API gerencia chamados de suporte técnico. Os dados ficam em memória, em coleções Java, sem banco de dados.
+Esta versão evolui o Trabalho 01: os chamados não ficam mais em coleções Java em memória, mas em um banco **PostgreSQL** acessado por **Spring Data JPA**. As oito rotas originais continuam funcionando com as mesmas estruturas JSON. **As operações PUT e DELETE não foram implementadas nesta entrega, conforme solicitado.**
 
 ## Integrantes
 
@@ -13,31 +13,80 @@ A API gerencia chamados de suporte técnico. Os dados ficam em memória, em cole
 ## Tecnologias
 
 - Java 25
-- Spring Boot 4.1 (Spring Web)
-- Jackson (conversão JSON, incluído no Spring Web)
+- Spring Boot 4.1 (Spring Web MVC, Spring Data JPA, Hibernate)
+- PostgreSQL 16 (via imagem Docker `postgres:16`)
+- Jackson (conversão JSON, incluída no Spring Web)
 - Maven (via Maven Wrapper `mvnw`)
+- Docker / Docker Compose
+- H2 (apenas nos testes automatizados)
+
+## O que mudou em relação ao Trabalho 01
+
+| Item | Trabalho 01 | Trabalho 02 |
+|---|---|---|
+| Armazenamento | `ArrayList<Chamado>` + `AtomicInteger` no controller | Tabela `chamados` no PostgreSQL via `ChamadoRepository` |
+| Dados iniciais | 10 chamados no construtor do controller | 10 chamados em `db/init/02-data.sql`, executados na inicialização do banco |
+| Acesso a dados | Streams sobre a lista | Consultas derivadas do Spring Data JPA (`findBy...`, `countByStatus`) |
+| Entidade | Classe Java com campos públicos | `@Entity` com campos privados, `@Id`, `@GeneratedValue` e `@Enumerated(EnumType.STRING)` |
+| Contrato da API | `Chamado` era devolvido diretamente | Controller devolve `ChamadoResponse` (DTO); `ChamadoCreate` continua como DTO de entrada |
+| Geração de ID | `AtomicInteger` reiniciado a cada execução | `IDENTITY` do PostgreSQL, com a sequence ajustada para começar em 11 |
+| Persistência após reinício | Não existia | Os dados permanecem no volume do PostgreSQL |
+| PUT / DELETE | Não existiam | **Continuam sem implementação (a pedido)** |
 
 ## Como executar
 
+### Opção recomendada: Docker Compose (API + PostgreSQL já populado)
+
+Pré-requisito: Docker com o plugin Compose.
+
 ```bash
+docker compose up --build
+```
+
+- Banco: `postgres:16`, banco/usuário/senha `chamados`, porta `5432`.
+- API: `http://localhost:8080`.
+- Na **primeira** inicialização do volume, os arquivos `db/init/01-schema.sql` e `db/init/02-data.sql` são executados automaticamente pelo entrypoint oficial do PostgreSQL. O banco já nasce com os 10 chamados de teste.
+- A aplicação usa `spring.jpa.hibernate.ddl-auto=validate`: ela **não cria** tabela nem insere dados; apenas valida o schema existente.
+
+Comandos úteis:
+
+```bash
+# Reiniciar somente a API (o banco e os dados permanecem)
+docker compose restart app
+
+# Restaurar o cenário inicial de teste (apaga o volume e roda os scripts init de novo)
+docker compose down -v
+docker compose up --build
+```
+
+> Os scripts em `db/init/` só são executados quando o volume do banco está vazio. por isso `down -v` é necessário para repovoar os 10 chamados iniciais.
+
+### Opção local: API no Maven, banco no Compose
+
+Se quiser rodar a aplicação pela IDE ou pelo Maven, suba apenas o banco:
+
+```bash
+docker compose up -d db
 ./mvnw spring-boot:run
 ```
 
-A aplicação sobe em `http://localhost:8080`. 
+A aplicação usa por padrão `jdbc:postgresql://localhost:5432/chamados`, usuário `chamados` e senha `chamados`. Esses valores podem ser sobrescritos pelas variáveis `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD`.
 
+Para criar o schema e os dados em um PostgreSQL instalado manualmente, execute os dois arquivos de `db/init/` na ordem.
 
 ## Endpoints
 
 | Método | Caminho | Descrição | Respostas |
 |---|---|---|---|
-| GET | `/chamados` | Lista todos os chamados | 200 |
-| GET | `/chamados/{id}` | Consulta um chamado pelo ID | 200, 404, 400 (ID não numérico) |
-| GET | `/chamados/setor?nome=financeiro` | Filtra por setor, sem diferenciar maiúsculas de minúsculas | 200 (lista, possivelmente vazia) |
-| GET | `/chamados/prioridade?nivel=alta` | Filtra por prioridade, sem diferenciar maiúsculas de minúsculas | 200, 400 (prioridade inexistente) |
-| GET | `/chamados/busca?texto=impressora` | Busca chamados cujo título contém o texto | 200 (lista, possivelmente vazia) |
-| GET | `/chamados/criticos` | Lista chamados de prioridade ALTA ainda não resolvidos | 200 |
-| GET | `/chamados/resumo` | Quantidade de chamados por status e total geral | 200 |
-| POST | `/chamados` | Cadastra um novo chamado a partir de um JSON | 201 |
+| GET | `/chamados` | Lista todos os chamados, ordenados por ID | 200 |
+| GET | `/chamados/{id}` | Consulta um chamado pelo ID | 200, 404 |
+| GET | `/chamados/setor?nome=financeiro` | Filtra por setor, ignorando maiúsculas/minúsculas | 200 (lista, possivelmente vazia) |
+| GET | `/chamados/prioridade?nivel=alta` | Filtra por prioridade, ignorando maiúsculas/minúsculas | 200, 400 (prioridade inexistente) |
+| GET | `/chamados/busca?texto=impressora` | Busca chamados cujo título contém o texto, ignorando maiúsculas/minúsculas | 200 |
+| GET | `/chamados/criticos` | Lista chamados com prioridade ALTA e status diferente de RESOLVIDO | 200 |
+| GET | `/chamados/resumo` | Quantidades por status e total | 200 |
+| POST | `/chamados` | Cadastra um novo chamado | 201 |
+
 
 Exemplo de corpo para o `POST`:
 
@@ -51,99 +100,123 @@ Exemplo de corpo para o `POST`:
 }
 ```
 
-O campo `status` é opcional. Se não for informado, o chamado é criado como `ABERTO`. O `id` não deve ser enviado, pois é gerado pela API.
+O campo `status` é opcional; se omitido, o chamado é criado como `ABERTO`. O `id` é gerado pelo banco e não deve ser enviado.
 
-## Testes
-
-As evidências de 15 requisições (consultas, filtros, situações sem correspondência, entrada inválida, cadastro e verificação dos dados cadastrados) estão em [`docs/TESTES.md`](docs/TESTES.md), com a requisição, a resposta HTTP/JSON e a explicação de cada resultado.
-
-Para reproduzi-las:
-
-1. Instale a extensão **REST Client** (Huachao Mao) no VS Code.
-2. Inicie a aplicação com `./mvnw spring-boot:run`.
-3. Abra [`docs/requisicoes.http`](docs/requisicoes.http) e clique em **Send Request** acima de cada requisição, na ordem.
-
-Os testes devem ser executados com a aplicação recém-iniciada, pois os IDs e as contagens dependem do estado inicial dos dados em memória.
-
-## Decisões de projeto
-
-- **Geração de ID com `AtomicInteger`:** um único gerador é usado tanto pelos 10 chamados iniciais quanto pelo `POST`. Ele só avança e nunca recalcula a partir do tamanho da lista, o que evita IDs repetidos. Por ser atômico, também evita que duas requisições simultâneas recebam o mesmo ID.
-- **Status padrão `ABERTO`:** se o `POST` não informar o status, o chamado é criado como `ABERTO`. Um status nulo deixaria o `/resumo` inconsistente (a soma dos status não bateria com o total) e faria o chamado aparecer indevidamente em `/criticos`.
-- **Lista vazia × 404:** filtros e buscas sem resultado devolvem `200` com `[]`, porque a consulta é válida e apenas não encontrou nada. Já a consulta por ID inexistente devolve `404`, porque o recurso específico pedido não existe.
-- **Prioridade inválida → 400:** no filtro de prioridade, o texto é convertido para maiúsculas e transformado no enum com `Prioridade.valueOf`. Valores inexistentes geram `400 Bad Request` com mensagem explicativa, em vez de um erro 500.
-- **`/criticos` usa "diferente de RESOLVIDO":** a condição é `prioridade == ALTA && status != RESOLVIDO`, o que inclui `ABERTO` e `EM_ANDAMENTO` e continuaria correta se um novo status não resolvido fosse criado.
-- **Mensagens de erro visíveis:** `spring.web.error.include-message=always` está ativo no `application.properties`, para que as respostas 400 e 404 informem o motivo do erro. Por padrão o Spring oculta essas mensagens por segurança. No Spring Boot 4, essa propriedade substitui a antiga `server.error.include-message`.
-
-## Análise Técnica
-
-### 1. Como o Spring Boot recebe e processa requisições HTTP
-
-O Spring Boot traz um servidor web embutido, o Tomcat. Ao iniciar a aplicação, ele abre a porta 8080 e fica aguardando conexões. Não é preciso instalar nem configurar um servidor à parte.
-
-Quando chega uma requisição, por exemplo `GET /chamados/3`, o fluxo é este:
-
-1. O Tomcat recebe a requisição HTTP e a entrega ao `DispatcherServlet`, o servlet central do Spring MVC. Todas as requisições passam por ele.
-2. O `DispatcherServlet` consulta o *Handler Mapping*. Esse componente compara o método HTTP e o caminho da requisição com as anotações `@GetMapping`, `@PostMapping` e `@RequestMapping` dos controllers, e descobre qual método deve atender a chamada.
-3. Os argumentos do método são montados a partir da requisição. `@PathVariable` pega valores do caminho, `@RequestParam` pega parâmetros da query string e `@RequestBody` converte o corpo da requisição.
-4. O método do controller é executado e devolve um resultado.
-5. O resultado é convertido em resposta HTTP, com corpo em JSON, código de status e cabeçalhos, e enviado de volta ao cliente.
-
-Se um método lança `ResponseStatusException`, o Spring monta uma resposta de erro com o status indicado, como 404 ou 400.
-
-### 2. Função do Controller
-
-O Controller é a camada que expõe a API para o mundo externo. Na aplicação, `ChamadoController` é o ponto de entrada das requisições. Ele:
-
-- define as rotas (`/chamados`, `/chamados/{id}`, `/chamados/setor` etc.) por meio das anotações de mapeamento;
-- recebe os dados enviados pelo cliente (parâmetros, variáveis de caminho e corpo JSON);
-- aplica a lógica de cada operação, como filtrar a lista, buscar por ID ou cadastrar um novo chamado;
-- escolhe o código de status HTTP da resposta, por exemplo `201 Created` no cadastro e `404 Not Found` quando o chamado não existe.
-
-A anotação `@RestController` marca a classe como controller de API REST. Ela combina `@Controller` com `@ResponseBody`, o que faz o retorno de cada método ser escrito diretamente no corpo da resposta, em vez de ser interpretado como o nome de uma página. A anotação `@RequestMapping("/chamados")` define o prefixo comum a todas as rotas da classe.
-
-Neste trabalho não há camadas de Service e Repository, então o controller também guarda a lista de chamados e executa toda a lógica.
-
-### 3. Conversão entre objetos Java e JSON
-
-A conversão é feita automaticamente pelo **Jackson**, a biblioteca de JSON que o Spring Boot já inclui e configura. O Spring MVC usa `HttpMessageConverter` para fazer essa ponte, em duas direções:
-
-- **Java para JSON (serialização):** quando um método devolve um `Chamado` ou uma `List<Chamado>`, o Jackson lê os atributos do objeto e gera o JSON correspondente. Os enums `Prioridade` e `Status` viram texto, como `"ALTA"` e `"EM_ANDAMENTO"`.
-- **JSON para Java (desserialização):** no `POST`, a anotação `@RequestBody` faz o Jackson ler o JSON do corpo da requisição e preencher um objeto `ChamadoCreate`, associando cada chave do JSON ao campo de mesmo nome. Os textos `"MEDIA"` e `"ABERTO"` são convertidos nos enums correspondentes.
-
-Exemplo de JSON de um chamado:
+Exemplo de resposta do `/resumo` (a chave do total continua sendo `total`, como no Trabalho 01):
 
 ```json
 {
-  "id": 1,
-  "titulo": "Impressora não imprime",
-  "solicitante": "Rafael Rocha",
-  "setor": "Financeiro",
-  "prioridade": "ALTA",
-  "status": "ABERTO"
+  "abertos": 4,
+  "emAndamento": 3,
+  "resolvidos": 3,
+  "total": 10
 }
 ```
 
-Se o JSON enviado for inválido, ou se um valor não existir no enum (por exemplo `"prioridade": "URGENTE"`), o Spring responde com erro `400 Bad Request`.
+## Testes e evidências
 
-Na desserialização, o Jackson exige o nome exato da constante do enum. Por isso, no `POST`, `"prioridade": "alta"` em minúsculas também gera `400`. Já o filtro `/chamados/prioridade?nivel=alta` aceita minúsculas, porque ali a conversão é feita pelo próprio código, que transforma o texto em maiúsculas antes de chamar `Prioridade.valueOf`.
+- **[`docs/TESTES-JPA.md`](docs/TESTES-JPA.md)** — 16 requisições com requisição, código HTTP, resposta JSON e explicação, incluindo a verificação após reiniciar a aplicação.
+- **[`docs/requisicoes-jpa.http`](docs/requisicoes-jpa.http)** — mesma sequência para a extensão REST Client do VS Code.
+- **[`CHAMADOS-JPA.postman_collection.json`](CHAMADOS-JPA.postman_collection.json)** — coleção Postman atualizada.
+- **`ChamadoControllerJpaTest`** — teste automatizado com H2 que cobre os status 200/201/404/400 e a chave `total`.
 
-O cabeçalho `Content-Type: application/json` das respostas indica ao cliente o formato do corpo. Quando o mesmo erro é acessado por um navegador, que envia `Accept: text/html`, o Spring devolve uma página HTML (a *Whitelabel Error Page*) em vez de JSON. Esse mecanismo é a negociação de conteúdo.
+Execução dos testes automatizados:
 
-### 4. Por que os chamados cadastrados não permanecem após reiniciar a aplicação
+```bash
+./mvnw test
+```
 
-Os chamados ficam numa coleção Java (`List<Chamado>`), que existe apenas na memória RAM, dentro da heap da JVM, enquanto a aplicação está rodando.
+Os arquivos de teste do Trabalho 01 (`docs/TESTES.md`, `docs/requisicoes.http` e `CHAMADOS.postman_collection.json`) foram mantidos sem alteração.
 
-Ao cadastrar um chamado com `POST`, ele é adicionado a essa lista e continua disponível para consultas. Isso acontece porque o Spring cria uma única instância do `ChamadoController` (escopo *singleton*) quando a aplicação sobe e reutiliza essa mesma instância em todas as requisições. Assim, a lista e o gerador de ID são compartilhados entre elas. Nada é gravado em disco nem em banco de dados.
+## Análise técnica
 
-Quando a aplicação é encerrada ou reiniciada, o processo da JVM termina e a memória é liberada, então a lista deixa de existir. Na nova execução, a lista é recriada do zero a partir dos chamados fictícios definidos no código, e os cadastros feitos antes são perdidos. O gerador de ID também é recriado, então, depois de reiniciar, o primeiro chamado cadastrado volta a receber o id 11.
+### 1. Alterações realizadas em relação ao Trabalho 01
 
-Para manter os dados entre execuções seria preciso usar persistência, como JPA com um banco de dados (PostgreSQL, por exemplo) ou gravação em arquivo. O enunciado dispensa isso de propósito.
+A principal mudança foi trocar a lista em memória por um repositório JPA. No Trabalho 01, o próprio `ChamadoController` guardava `List<Chamado>` e um `AtomicInteger`, criava os 10 chamados no construtor e filtrava com `stream()`. Agora o controller recebe `ChamadoRepository` por injeção de construtor e delega a ele listagem, buscas e contagens.
+
+A entidade `Chamado` passou a ser mapeada com `@Entity`/`@Table`, `@Id`/`@GeneratedValue` e `@Enumerated(EnumType.STRING)`. Foram adicionados os DTOs `ChamadoCreate` (entrada) e `ChamadoResponse` (saída), de modo que a classe persistente não é mais exposta diretamente na resposta. O `pom.xml` ganhou `spring-boot-starter-data-jpa`, o driver PostgreSQL e, apenas para testes, o H2. Também foi removida a configuração do compilador que forçava Java 8, incompatível com os `records` usados no projeto.
+
+### 2. Como o Spring Data JPA e o Repository substituíram o armazenamento em memória
+
+O `ChamadoRepository` estende `JpaRepository<Chamado, Integer>`. Com isso, o Spring cria automaticamente a implementação do repositório e fornece `save`, `findById`, `count` e `delete` (este último não usado). Métodos como `findBySetorIgnoreCaseOrderByIdAsc`, `findByTituloContainingIgnoreCaseOrderByIdAsc` e `findByPrioridadeAndStatusNotOrderByIdAsc` são **consultas derivadas**: o Spring Data JPA interpreta o nome do método e gera a consulta JPQL correspondente.
+
+Antes, cada requisição percorria a `ArrayList` na JVM. Agora, cada requisição gera uma consulta SQL enviada ao PostgreSQL pelo Hibernate. O controller continua com a mesma responsabilidade de interpretar parâmetros e escolher statuses HTTP, mas não guarda mais nenhum dado: ele apenas chama o repositório e converte entidades em DTOs.
+
+### 3. Como funciona a persistência dos chamados no PostgreSQL
+
+O schema e os dados iniciais são de responsabilidade dos scripts em `db/init/`, montados em `/docker-entrypoint-initdb.d`. O entrypoint da imagem `postgres` executa esses scripts somente na primeira inicialização do volume. Por isso, um `docker compose restart app` mantém os dados, enquanto `docker compose down -v` os apaga e recarrega o cenário de teste.
+
+A tabela usa `id INTEGER GENERATED BY DEFAULT AS IDENTITY`. Como os 10 inserts iniciais informam o ID explicitamente, o script `02-data.sql` chama `setval(pg_get_serial_sequence('chamados', 'id'), MAX(id))` para ajustar a sequence. Assim, o primeiro `POST` recebe o ID 11, sem conflito com os registros inseridos pelo SQL.
+
+A aplicação configura `spring.jpa.hibernate.ddl-auto=validate`: o Hibernate apenas confere se a tabela e as colunas esperadas pela entidade existem. Ele não cria nem altera o schema, que permanece sob controle dos scripts SQL.
+
+### 4. Diferença entre entidade JPA e DTO
+
+A entidade `Chamado` representa uma linha da tabela `chamados`. Ela pertence à camada de persistência, tem identificador gerado pelo banco, é gerenciada pelo `EntityManager` e pode sofrer alterações que são sincronizadas com o banco. Seus campos são privados e ela tem um construtor sem argumentos `protected`, exigido pelo JPA.
+
+Os DTOs pertencem à camada de API:
+
+- `ChamadoCreate` recebe o corpo do `POST` e não contém `id`;
+- `ChamadoResponse` devolve `id, titulo, solicitante, setor, prioridade, status` ao cliente;
+- `ChamadoResumo` devolve as contagens do `/resumo`.
+
+Separar entidade e DTO evita expor detalhes de persistência, impede que o cliente altere o identificador e permite que o contrato JSON evolua sem mexer no mapeamento do banco.
+
+### 5. Como funcionariam a atualização e a exclusão (não implementadas)
+
+Conforme solicitado, `PUT /chamados/{id}` e `DELETE /chamados/{id}` **não foram implementados** nesta versão. Portanto, não há código de atualização nem exclusão, e o status `204 No Content` não é utilizado.
+
+Caso fossem implementados seguindo as regras do enunciado, a atualização faria `repository.findById(id)`, alteraria os campos da entidade existente e chamaria `repository.save(...)` — o `save` com ID preenchido atualiza a linha existente, sem criar outro registro — retornando 200, ou 404 se o ID não existisse. A exclusão usaria `repository.deleteById(id)` após conferir a existência, retornando 204, ou 404 para ID inexistente.
+
+### 6. Códigos HTTP e regras mantidas
+
+- Consulta ou atualização realizada: **200** (atualização não implementada, conforme item anterior).
+- Chamado cadastrado: **201**.
+- Chamado excluído: **204** (não utilizado, pois a exclusão não foi implementada).
+- Chamado/ID inexistente em consulta: **404**.
+- Prioridade inválida no filtro: **400**, com a mensagem `Prioridade inválida: <valor>`.
+- Filtros e buscas sem resultado: **200** com `[]`, e não 404.
+- ID não numérico em `/chamados/{id}`: **400**, pela conversão automática do Spring.
+
+`spring.web.error.include-message=always` continua ativo para que as mensagens de erro apareçam no corpo JSON.
+
+### 7. Decisões de projeto
+
+- **Ordenação explícita:** todas as consultas usam `OrderByIdAsc`, porque o JPA não garante ordem para `findAll()` sem `ORDER BY`. Isso mantém as evidências determinísticas.
+- **Case-insensitive no banco:** os filtros de setor e título usam `IgnoreCase`, preservando o comportamento do Trabalho 01. A busca continua por "contém", não por igualdade.
+- **Diferente de RESOLVIDO em `/criticos`:** `StatusNot(RESOLVIDO)` inclui `ABERTO` e `EM_ANDAMENTO`, mantendo a regra original.
+- **Status padrão `ABERTO`:** evita que um chamado cadastrado sem status apareça indevidamente em `/criticos` e mantém a soma do `/resumo` consistente.
+- **Enums como texto:** `@Enumerated(EnumType.STRING)` grava `ALTA`, `ABERTO`, etc., no banco, facilitando a leitura dos dados e casando com o JSON.
+- **Fonte única do seed:** os 10 chamados iniciais existem apenas no SQL do Docker. A aplicação não insere dados, para que o banco realmente chegue populado aos testes.
+- **Testes isolados:** o `contextLoads` e o novo teste de controller usam H2 em memória, com schema gerado pelo Hibernate (`create-drop`). Assim, `./mvnw test` funciona sem depender do container PostgreSQL.
+
+## Estrutura principal
+
+```
+src/main/java/br/ufba/matc76/chamado/
+├── ChamadoApplication.java
+├── controller/ChamadoController.java
+├── model/class/Chamado.java            # entidade JPA
+├── model/class/ChamadoCreate.java      # DTO de entrada
+├── model/class/ChamadoResponse.java    # DTO de saída
+├── model/class/ChamadoResumo.java      # DTO do /resumo
+├── model/enum/Prioridade.java
+├── model/enum/Status.java
+└── repository/ChamadoRepository.java
+
+db/init/01-schema.sql
+db/init/02-data.sql
+Dockerfile
+docker-compose.yml
+docs/TESTES-JPA.md
+docs/requisicoes-jpa.http
+CHAMADOS-JPA.postman_collection.json
+```
 
 ## Limitações conhecidas
 
-- **Acentos:** os filtros e a busca ignoram maiúsculas e minúsculas, mas não acentos. `?texto=funcionario` não encontra "funcionário".
-- **Enums no `POST`:** os valores de `prioridade` e `status` precisam ser enviados em maiúsculas (por exemplo `"ALTA"`), como explicado na seção 3.
-- **Validação de campos:** apenas o `status` recebe valor padrão. Os demais campos do `POST` não são validados, então um chamado pode ser criado sem título ou setor. Uma evolução seria usar Bean Validation (`@NotBlank`, `@NotNull` e `@Valid`).
-- **Concorrência na lista:** o `AtomicInteger` garante IDs únicos, mas a `ArrayList` não é *thread-safe*. Com muitas requisições simultâneas, uma alternativa seria `CopyOnWriteArrayList` ou `Collections.synchronizedList`.
-- **Encapsulamento:** os atributos de `Chamado` são públicos. Uma evolução seria torná-los `private` e expô-los por getters.
-- **Persistência:** os dados existem apenas em memória, como explicado na seção 4.
+- **Acentos:** os filtros e a busca ignoram maiúsculas/minúsculas, mas não acentos; `?texto=funcionario` não encontra "funcionário".
+- **Enums no `POST`:** `prioridade` e `status` devem ser enviados em maiúsculas (`"ALTA"`, `"ABERTO"`). No filtro de prioridade, o texto é convertido para maiúsculas pelo controller.
+- **Validação de campos:** o `status` ausente recebe `ABERTO`; os demais campos seguem sem validação de Bean Validation, como no Trabalho 01.
+- **PUT/DELETE ausentes:** intencional, conforme a solicitação deste trabalho.
+- **Seed apenas no Docker:** se a aplicação for executada contra um PostgreSQL vazio sem aplicar `db/init/`, as rotas retornarão listas vazias até que dados sejam inseridos.

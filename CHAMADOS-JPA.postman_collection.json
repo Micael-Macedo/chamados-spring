@@ -1,0 +1,160 @@
+{
+  "info": {
+    "_postman_id": "7f0f2b6e-9c1a-4d0e-9e10-2ad1e9f4c001",
+    "name": "CHAMADOS-JPA",
+    "description": "Trabalho 02 - API de chamados com PostgreSQL. Sem PUT/DELETE.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Chamados",
+      "item": [
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados",
+              "host": ["{{base_url}}chamados"]
+            }
+          }
+        },
+        {
+          "name": "GetById",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/7",
+              "host": ["{{base_url}}chamados"],
+              "path": ["7"]
+            }
+          }
+        },
+        {
+          "name": "GetNotFound",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/99",
+              "host": ["{{base_url}}chamados"],
+              "path": ["99"]
+            }
+          }
+        },
+        {
+          "name": "FilterBySetor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/setor?nome=financeiro",
+              "host": ["{{base_url}}chamados"],
+              "path": ["setor"],
+              "query": [{"key": "nome", "value": "financeiro"}]
+            }
+          }
+        },
+        {
+          "name": "FilterByPrioridade",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/prioridade?nivel=alta",
+              "host": ["{{base_url}}chamados"],
+              "path": ["prioridade"],
+              "query": [{"key": "nivel", "value": "alta"}]
+            }
+          }
+        },
+        {
+          "name": "FilterByPrioridadeInvalida",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/prioridade?nivel=urgente",
+              "host": ["{{base_url}}chamados"],
+              "path": ["prioridade"],
+              "query": [{"key": "nivel", "value": "urgente"}]
+            }
+          }
+        },
+        {
+          "name": "SearchByTitulo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/busca?texto=impressora",
+              "host": ["{{base_url}}chamados"],
+              "path": ["busca"],
+              "query": [{"key": "texto", "value": "impressora"}]
+            }
+          }
+        },
+        {
+          "name": "Criticos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/criticos",
+              "host": ["{{base_url}}chamados"],
+              "path": ["criticos"]
+            }
+          }
+        },
+        {
+          "name": "Resumo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/resumo",
+              "host": ["{{base_url}}chamados"],
+              "path": ["resumo"]
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Servidor de arquivos fora do ar\",\n  \"solicitante\": \"Jaiana Santana\",\n  \"setor\": \"TI\",\n  \"prioridade\": \"ALTA\"\n}",
+              "options": {"raw": {"language": "json"}}
+            },
+            "url": {
+              "raw": "{{base_url}}chamados",
+              "host": ["{{base_url}}chamados"]
+            }
+          }
+        },
+        {
+          "name": "GetCreated",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/11",
+              "host": ["{{base_url}}chamados"],
+              "path": ["11"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080/"
+    }
+  ]
+}
