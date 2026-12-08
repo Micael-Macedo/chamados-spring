@@ -117,7 +117,7 @@ Exemplo de resposta do `/resumo` (a chave do total continua sendo `total`, como 
 
 ## Testes e evidências
 
-- **[`docs/TESTES-JPA.md`](docs/TESTES-JPA.md)** — 22 requisições com requisição, código HTTP, resposta JSON e explicação, incluindo a verificação após reiniciar a aplicação.
+- **[`docs/TESTES-JPA.md`](docs/TESTES-JPA.md)** — 23 requisições com requisição, código HTTP, resposta JSON e explicação, incluindo a verificação após reiniciar a aplicação e a prova de que o `PUT` não cria um novo registro (teste 18).
 - **[`docs/requisicoes-jpa.http`](docs/requisicoes-jpa.http)** — mesma sequência para a extensão REST Client do VS Code.
 - **[`CHAMADOS-JPA.postman_collection.json`](CHAMADOS-JPA.postman_collection.json)** — coleção Postman atualizada.
 - **`ChamadoControllerJpaTest`** — teste automatizado com H2 que cobre os status 200/201/404/400 e a chave `total`.
@@ -166,7 +166,7 @@ Separar entidade e DTO evita expor detalhes de persistência, impede que o clien
 
 ### 5. Atualização e exclusão
 
-`PUT /chamados/{id}` faz `repository.findById(id)`, altera os campos da entidade existente e chama `repository.save(...)`; como a entidade já tem ID, o `save` atualiza a linha, sem criar outro registro. Retorna 200 com `ChamadoResponse`, ou 404 se o ID não existir. Se `status` for omitido no corpo, o status atual é mantido.
+`PUT /chamados/{id}` faz `repository.findById(id)`, altera os campos da entidade existente e chama `repository.save(...)`; como a entidade já tem ID, o `save` atualiza a linha, sem criar outro registro. Retorna 200 com `ChamadoResponse`, ou 404 se o ID não existir. Se `status` for omitido no corpo, o status atual é mantido. O `PUT` substitui o chamado inteiro: o corpo deve trazer todos os campos (`titulo`, `solicitante`, `setor`, `prioridade`), porque um campo ausente é gravado como `null`. A prova de que nenhum registro novo é criado está no teste 18 de `docs/TESTES-JPA.md`, em que o `/resumo` continua com `total` 11 após a atualização, e no teste automatizado `atualizacaoModificaRegistroExistenteSemCriarOutro`.
 
 `DELETE /chamados/{id}` confere `repository.existsById(id)` e remove com `repository.deleteById(id)`, retornando 204, ou 404 para ID inexistente.
 
@@ -198,12 +198,12 @@ Separar entidade e DTO evita expor detalhes de persistência, impede que o clien
 src/main/java/br/ufba/matc76/chamado/
 ├── ChamadoApplication.java
 ├── controller/ChamadoController.java
-├── model/class/Chamado.java            # entidade JPA
-├── model/class/ChamadoCreate.java      # DTO de entrada
-├── model/class/ChamadoResponse.java    # DTO de saída
-├── model/class/ChamadoResumo.java      # DTO do /resumo
-├── model/enum/Prioridade.java
-├── model/enum/Status.java
+├── model/Chamado.java                  # entidade JPA
+├── model/ChamadoCreate.java            # DTO de entrada
+├── model/ChamadoResponse.java          # DTO de saída
+├── model/ChamadoResumo.java            # DTO do /resumo
+├── model/Prioridade.java
+├── model/Status.java
 └── repository/ChamadoRepository.java
 
 db/init/01-schema.sql
@@ -221,3 +221,4 @@ CHAMADOS-JPA.postman_collection.json
 - **Enums no `POST`:** `prioridade` e `status` devem ser enviados em maiúsculas (`"ALTA"`, `"ABERTO"`). No filtro de prioridade, o texto é convertido para maiúsculas pelo controller.
 - **Validação de campos:** o `status` ausente recebe `ABERTO`; os demais campos seguem sem validação de Bean Validation, como no Trabalho 01.
 - **Seed apenas no Docker:** se a aplicação for executada contra um PostgreSQL vazio sem aplicar `db/init/`, as rotas retornarão listas vazias até que dados sejam inseridos.
+- **PUT sem atualização parcial:** campos omitidos no corpo do `PUT` são gravados como `null` (exceto `status`, que mantém o valor atual). Para atualizar só alguns campos, envie o objeto completo.

@@ -27,11 +27,12 @@ Evidências das requisições realizadas na API após a evolução para PostgreS
 | 15 | Verificar os críticos após o cadastro | `GET /chamados/criticos` | 200 OK |
 | 16 | Verificar persistência após reiniciar a app | `GET /chamados/11` | 200 OK |
 | 17 | Atualizar um chamado | `PUT /chamados/11` | 200 OK |
-| 18 | Atualizar chamado inexistente | `PUT /chamados/99` | 404 Not Found |
-| 19 | Excluir um chamado | `DELETE /chamados/11` | 204 No Content |
-| 20 | Consultar o chamado excluído | `GET /chamados/11` | 404 Not Found |
-| 21 | Excluir chamado inexistente | `DELETE /chamados/99` | 404 Not Found |
-| 22 | Verificar o resumo após a exclusão | `GET /chamados/resumo` | 200 OK |
+| 18 | Verificar que a atualização não criou outro registro | `GET /chamados/resumo` | 200 OK |
+| 19 | Atualizar chamado inexistente | `PUT /chamados/99` | 404 Not Found |
+| 20 | Excluir um chamado | `DELETE /chamados/11` | 204 No Content |
+| 21 | Consultar o chamado excluído | `GET /chamados/11` | 404 Not Found |
+| 22 | Excluir chamado inexistente | `DELETE /chamados/99` | 404 Not Found |
+| 23 | Verificar o resumo após a exclusão | `GET /chamados/resumo` | 200 OK |
 
 ## Cobertura dos requisitos
 
@@ -46,9 +47,9 @@ Evidências das requisições realizadas na API após a evolução para PostgreS
 | ID inexistente → 404 | 3 |
 | Prioridade inválida → 400 | 7 |
 | Dados disponíveis após reinício | 16 |
-| Atualização com `save` sobre o registro existente (200) | 17 |
-| Exclusão com `deleteById` (204) | 19, 20, 22 |
-| ID inexistente → 404 em PUT e DELETE | 18, 21 |
+| Atualização com `save` sobre o registro existente (200) | 17, 18 |
+| Exclusão com `deleteById` (204) | 20, 21, 23 |
+| ID inexistente → 404 em PUT e DELETE | 19, 22 |
 
 ## Dados iniciais (carregados por `db/init/02-data.sql`)
 
@@ -571,7 +572,35 @@ Content-Type: application/json
 
 ---
 
-## Teste 18 — Atualizar chamado inexistente
+## Teste 18 — Verificar que a atualização não criou outro registro
+
+**Requisição**
+
+```http
+GET http://localhost:8080/chamados/resumo
+```
+
+**Resposta**
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+```
+
+```json
+{
+  "abertos": 4,
+  "emAndamento": 4,
+  "resolvidos": 3,
+  "total": 11
+}
+```
+
+**Explicação:** o total continua 11, o mesmo valor do teste 14, então o `PUT` não inseriu uma nova linha. Ele alterou o registro existente. A única mudança nas contagens é que o chamado 11 saiu de `ABERTO` e passou a `EM_ANDAMENTO` (abertos 5 → 4, emAndamento 3 → 4).
+
+---
+
+## Teste 19 — Atualizar chamado inexistente
 
 **Requisição**
 
@@ -592,13 +621,23 @@ Content-Type: application/json
 
 ```http
 HTTP/1.1 404
+Content-Type: application/json
+```
+```json
+{
+  "timestamp": "2026-12-08T15:05:50.156Z",
+  "status": 404,
+  "error": "Not Found",
+  "message": "404 NOT_FOUND",
+  "path": "/chamados/99"
+}
 ```
 
 **Explicação:** `repository.findById(99)` não encontra registro e o controller lança `ResponseStatusException(NOT_FOUND)`. Nada é gravado no banco.
 
 ---
 
-## Teste 19 — Excluir um chamado
+## Teste 20 — Excluir um chamado
 
 **Requisição**
 
@@ -616,7 +655,7 @@ HTTP/1.1 204
 
 ---
 
-## Teste 20 — Consultar o chamado excluído
+## Teste 21 — Consultar o chamado excluído
 
 **Requisição**
 
@@ -628,13 +667,23 @@ GET http://localhost:8080/chamados/11
 
 ```http
 HTTP/1.1 404
+Content-Type: application/json
+```
+```json
+{
+  "timestamp": "2026-12-08T15:08:37.713Z",
+  "status": 404,
+  "error": "Not Found",
+  "message": "404 NOT_FOUND",
+  "path": "/chamados/11"
+}
 ```
 
 **Explicação:** o chamado 11 não existe mais no banco, confirmando que a exclusão removeu o registro.
 
 ---
 
-## Teste 21 — Excluir chamado inexistente
+## Teste 22 — Excluir chamado inexistente
 
 **Requisição**
 
@@ -646,13 +695,23 @@ DELETE http://localhost:8080/chamados/99
 
 ```http
 HTTP/1.1 404
+Content-Type: application/json
+```
+```json
+{
+  "timestamp": "2026-12-08T15:09:59.283Z",
+  "status": 404,
+  "error": "Not Found",
+  "message": "404 NOT_FOUND",
+  "path": "/chamados/99"
+}
 ```
 
 **Explicação:** `repository.existsById(99)` retorna `false`, e o controller responde 404 sem tentar excluir.
 
 ---
 
-## Teste 22 — Verificar o resumo após a exclusão
+## Teste 23 — Verificar o resumo após a exclusão
 
 **Requisição**
 

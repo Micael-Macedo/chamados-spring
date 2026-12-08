@@ -165,6 +165,18 @@
             }
           }
         },
+                {
+          "name": "ResumoAfterUpdate",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/resumo",
+              "host": ["{{base_url}}chamados"],
+              "path": ["resumo"]
+            }
+          }
+        },
         {
           "name": "UpdateNotFound",
           "request": {

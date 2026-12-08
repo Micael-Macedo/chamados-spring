@@ -94,7 +94,12 @@ Content-Type: application/json
   "status": "EM_ANDAMENTO"
 }
 
-### Teste 18 — Atualizar chamado inexistente
+### Teste 18 — Verificar que a atualizacao nao criou outro registro
+# Esperado: 200, abertos 4, emAndamento 4, resolvidos 3, total 11
+# (o total continua 11; o chamado 11 passou de ABERTO para EM_ANDAMENTO)
+GET {{baseUrl}}/chamados/resumo
+
+### Teste 19 — Atualizar chamado inexistente
 # Esperado: 404
 PUT {{baseUrl}}/chamados/99
 Content-Type: application/json
@@ -107,18 +112,18 @@ Content-Type: application/json
   "status": "EM_ANDAMENTO"
 }
 
-### Teste 19 — Excluir um chamado
+### Teste 20 — Excluir um chamado
 # Esperado: 204, sem corpo
 DELETE {{baseUrl}}/chamados/11
 
-### Teste 20 — Consultar o chamado excluido
+### Teste 21 — Consultar o chamado excluido
 # Esperado: 404
 GET {{baseUrl}}/chamados/11
 
-### Teste 21 — Excluir chamado inexistente
+### Teste 22 — Excluir chamado inexistente
 # Esperado: 404
 DELETE {{baseUrl}}/chamados/99
 
-### Teste 22 — Verificar o resumo apos a exclusao
+### Teste 23 — Verificar o resumo apos a exclusao
 # Esperado: 200, abertos 4, emAndamento 3, resolvidos 3, total 10
 GET {{baseUrl}}/chamados/resumo
