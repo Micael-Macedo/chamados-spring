@@ -8,9 +8,11 @@ import br.ufba.matc76.chamado.model.Prioridade;
 import br.ufba.matc76.chamado.model.Status;
 import br.ufba.matc76.chamado.repository.ChamadoRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -101,5 +103,30 @@ public class ChamadoController {
         return repository.findByTituloContainingIgnoreCaseOrderByIdAsc(texto).stream()
             .map(ChamadoResponse::from)
             .toList();
+    }
+
+    @PutMapping("/{id}")
+    public ChamadoResponse atualizar(@PathVariable int id, @RequestBody ChamadoCreate body) {
+        Chamado chamado = repository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        chamado.atualizar(
+            body.titulo(),
+            body.solicitante(),
+            body.setor(),
+            body.prioridade(),
+            body.status() != null ? body.status() : chamado.getStatus()
+        );
+
+        return ChamadoResponse.from(repository.save(chamado));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable int id) {
+        if (!repository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        repository.deleteById(id);
     }
 }

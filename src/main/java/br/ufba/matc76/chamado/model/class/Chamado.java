@@ -46,6 +46,14 @@ public class Chamado {
         this.status = status;
     }
 
+    public void atualizar(String titulo, String solicitante, String setor, Prioridade prioridade, Status status) {
+        this.titulo = titulo;
+        this.solicitante = solicitante;
+        this.setor = setor;
+        this.prioridade = prioridade;
+        this.status = status;
+    }
+
     public Integer getId() {
         return id;
     }

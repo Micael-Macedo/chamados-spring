@@ -13,8 +13,10 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -107,5 +109,52 @@ class ChamadoControllerJpaTest {
         mockMvc.perform(get("/chamados/resumo"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.total").value(4));
+    }
+
+    @Test
+    void atualizacaoModificaRegistroExistenteSemCriarOutro() throws Exception {
+        String corpo = """
+            {
+              "titulo": "Impressora trocada",
+              "solicitante": "Rafael Rocha",
+              "setor": "RH",
+              "prioridade": "BAIXA",
+              "status": "RESOLVIDO"
+            }
+            """;
+
+        mockMvc.perform(put("/chamados/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(corpo))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(1))
+            .andExpect(jsonPath("$.titulo").value("Impressora trocada"))
+            .andExpect(jsonPath("$.status").value("RESOLVIDO"));
+
+        mockMvc.perform(get("/chamados/1"))
+            .andExpect(jsonPath("$.setor").value("RH"));
+
+        mockMvc.perform(get("/chamados/resumo"))
+            .andExpect(jsonPath("$.total").value(3));
+
+        mockMvc.perform(put("/chamados/99")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(corpo))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void exclusaoRemoveDoBancoEIdInexistenteRetorna404() throws Exception {
+        mockMvc.perform(delete("/chamados/1"))
+            .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/chamados/1"))
+            .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/chamados/resumo"))
+            .andExpect(jsonPath("$.total").value(2));
+
+        mockMvc.perform(delete("/chamados/99"))
+            .andExpect(status().isNotFound());
     }
 }
