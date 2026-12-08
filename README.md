@@ -86,9 +86,11 @@ Para criar o schema e os dados em um PostgreSQL instalado manualmente, execute o
 | GET | `/chamados/criticos` | Lista chamados com prioridade ALTA e status diferente de RESOLVIDO | 200 |
 | GET | `/chamados/resumo` | Quantidades por status e total | 200 |
 | POST | `/chamados` | Cadastra um novo chamado | 201 |
+| PUT | `/chamados/{id}` | Atualiza os dados de um chamado existente | 200, 404 |
+| DELETE | `/chamados/{id}` | Exclui um chamado | 204, 404 |
 
 
-Exemplo de corpo para o `POST`:
+Exemplo de corpo para o `POST` (o `PUT` usa o mesmo formato):
 
 ```json
 {
@@ -138,7 +140,7 @@ A entidade `Chamado` passou a ser mapeada com `@Entity`/`@Table`, `@Id`/`@Genera
 
 ### 2. Como o Spring Data JPA e o Repository substituíram o armazenamento em memória
 
-O `ChamadoRepository` estende `JpaRepository<Chamado, Integer>`. Com isso, o Spring cria automaticamente a implementação do repositório e fornece `save`, `findById`, `count` e `delete` (este último não usado). Métodos como `findBySetorIgnoreCaseOrderByIdAsc`, `findByTituloContainingIgnoreCaseOrderByIdAsc` e `findByPrioridadeAndStatusNotOrderByIdAsc` são **consultas derivadas**: o Spring Data JPA interpreta o nome do método e gera a consulta JPQL correspondente.
+O `ChamadoRepository` estende `JpaRepository<Chamado, Integer>`. Com isso, o Spring cria automaticamente a implementação do repositório e fornece `save`, `findById`, `existsById`, `deleteById` e `count`. Métodos como `findBySetorIgnoreCaseOrderByIdAsc`, `findByTituloContainingIgnoreCaseOrderByIdAsc` e `findByPrioridadeAndStatusNotOrderByIdAsc` são **consultas derivadas**: o Spring Data JPA interpreta o nome do método e gera a consulta JPQL correspondente.
 
 Antes, cada requisição percorria a `ArrayList` na JVM. Agora, cada requisição gera uma consulta SQL enviada ao PostgreSQL pelo Hibernate. O controller continua com a mesma responsabilidade de interpretar parâmetros e escolher statuses HTTP, mas não guarda mais nenhum dado: ele apenas chama o repositório e converte entidades em DTOs.
 
@@ -156,7 +158,7 @@ A entidade `Chamado` representa uma linha da tabela `chamados`. Ela pertence à 
 
 Os DTOs pertencem à camada de API:
 
-- `ChamadoCreate` recebe o corpo do `POST` e não contém `id`;
+- `ChamadoCreate` recebe o corpo do `POST` e do `PUT` e não contém `id`;
 - `ChamadoResponse` devolve `id, titulo, solicitante, setor, prioridade, status` ao cliente;
 - `ChamadoResumo` devolve as contagens do `/resumo`.
 
