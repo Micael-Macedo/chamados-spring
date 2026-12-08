@@ -149,7 +149,7 @@ Content-Type: application/json
 
 ```json
 {
-  "timestamp": "2026-11-29T00:00:00.000Z",
+  "timestamp": "2026-12-08T15:23:14.639Z",
   "status": 404,
   "error": "Not Found",
   "message": "404 NOT_FOUND",
@@ -256,7 +256,7 @@ Content-Type: application/json
 
 ```json
 {
-  "timestamp": "2026-11-29T00:02:10.000Z",
+  "timestamp": "2026-12-08T15:24:21.795Z",
   "status": 400,
   "error": "Bad Request",
   "message": "Prioridade inválida: urgente",
