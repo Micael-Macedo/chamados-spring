@@ -10,6 +10,15 @@ Esta versão evolui o Trabalho 01: os chamados não ficam mais em coleções Jav
 - Micael Macedo
 - Rafael Rocha
 
+## Versões
+
+| Versão | Tag | Descrição |
+|---|---|---|
+| Trabalho 01 | [`trabalho-01`](https://github.com/Micael-Macedo/chamados-spring/tree/trabalho-01) | API REST com armazenamento em memória (coleções Java) |
+| Trabalho 02 | [`trabalho-02`](https://github.com/Micael-Macedo/chamados-spring/tree/trabalho-02) | Persistência com PostgreSQL, Spring Data JPA, PUT/DELETE e DTOs |
+
+Alterações entre as versões: [comparar trabalho-01...trabalho-02](https://github.com/Micael-Macedo/chamados-spring/compare/trabalho-01...trabalho-02)
+
 ## Tecnologias
 
 - Java 25
