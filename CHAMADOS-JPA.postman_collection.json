@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "7f0f2b6e-9c1a-4d0e-9e10-2ad1e9f4c001",
     "name": "CHAMADOS-JPA",
-    "description": "Trabalho 02 - API de chamados com PostgreSQL. Sem PUT/DELETE.",
+    "description": "Trabalho 02 - API de chamados com PostgreSQL.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -145,6 +145,76 @@
               "raw": "{{base_url}}chamados/11",
               "host": ["{{base_url}}chamados"],
               "path": ["11"]
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Servidor de arquivos em manutenção\",\n  \"solicitante\": \"Jaiana Santana\",\n  \"setor\": \"TI\",\n  \"prioridade\": \"MEDIA\",\n  \"status\": \"EM_ANDAMENTO\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}chamados/11",
+              "host": ["{{base_url}}chamados"],
+              "path": ["11"]
+            }
+          }
+        },
+        {
+          "name": "UpdateNotFound",
+          "request": {
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Servidor de arquivos em manutenção\",\n  \"solicitante\": \"Jaiana Santana\",\n  \"setor\": \"TI\",\n  \"prioridade\": \"MEDIA\",\n  \"status\": \"EM_ANDAMENTO\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}chamados/99",
+              "host": ["{{base_url}}chamados"],
+              "path": ["99"]
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/11",
+              "host": ["{{base_url}}chamados"],
+              "path": ["11"]
+            }
+          }
+        },
+        {
+          "name": "GetDeleted",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/11",
+              "host": ["{{base_url}}chamados"],
+              "path": ["11"]
+            }
+          }
+        },
+        {
+          "name": "DeleteNotFound",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}chamados/99",
+              "host": ["{{base_url}}chamados"],
+              "path": ["99"]
             }
           }
         }

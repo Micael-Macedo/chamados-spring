@@ -1,7 +1,7 @@
 # =============================================================
 # API de Gerenciamento de Chamados — Trabalho 02 (PostgreSQL)
 # Execute NA ORDEM, com o banco inicial carregado de db/init/
-# (10 chamados, IDs 1 a 10). PUT e DELETE NAO foram implementados.
+# (10 chamados, IDs 1 a 10).
 # Para restaurar o cenario: docker compose down -v && docker compose up --build
 # =============================================================
 
@@ -81,9 +81,44 @@ GET {{baseUrl}}/chamados/criticos
 # 2) Repita esta requisicao: esperado 200, chamado 11 ainda disponível
 GET {{baseUrl}}/chamados/11
 
-# -------------------------------------------------------------
-# Operacoes NAO implementadas nesta entrega (conforme solicitado):
-#   PUT    /chamados/{id}  -> 405 Method Not Allowed
-#   DELETE /chamados/{id}  -> 405 Method Not Allowed
-# Nao ha endpoints PUT/DELETE no controller.
-# -------------------------------------------------------------
+### Teste 17 — Atualizar um chamado
+# Esperado: 200, chamado 11 com os novos dados e o mesmo id
+PUT {{baseUrl}}/chamados/11
+Content-Type: application/json
+
+{
+  "titulo": "Servidor de arquivos em manutenção",
+  "solicitante": "Jaiana Santana",
+  "setor": "TI",
+  "prioridade": "MEDIA",
+  "status": "EM_ANDAMENTO"
+}
+
+### Teste 18 — Atualizar chamado inexistente
+# Esperado: 404
+PUT {{baseUrl}}/chamados/99
+Content-Type: application/json
+
+{
+  "titulo": "Servidor de arquivos em manutenção",
+  "solicitante": "Jaiana Santana",
+  "setor": "TI",
+  "prioridade": "MEDIA",
+  "status": "EM_ANDAMENTO"
+}
+
+### Teste 19 — Excluir um chamado
+# Esperado: 204, sem corpo
+DELETE {{baseUrl}}/chamados/11
+
+### Teste 20 — Consultar o chamado excluido
+# Esperado: 404
+GET {{baseUrl}}/chamados/11
+
+### Teste 21 — Excluir chamado inexistente
+# Esperado: 404
+DELETE {{baseUrl}}/chamados/99
+
+### Teste 22 — Verificar o resumo apos a exclusao
+# Esperado: 200, abertos 4, emAndamento 3, resolvidos 3, total 10
+GET {{baseUrl}}/chamados/resumo

@@ -2,7 +2,7 @@
 
 Trabalho da disciplina **Linguagens para Aplicação Comercial** (Java, Spring Boot e JSON).
 
-Esta versão evolui o Trabalho 01: os chamados não ficam mais em coleções Java em memória, mas em um banco **PostgreSQL** acessado por **Spring Data JPA**. As oito rotas originais continuam funcionando com as mesmas estruturas JSON. **As operações PUT e DELETE não foram implementadas nesta entrega, conforme solicitado.**
+Esta versão evolui o Trabalho 01: os chamados não ficam mais em coleções Java em memória, mas em um banco **PostgreSQL** acessado por **Spring Data JPA**. As oito rotas originais continuam funcionando com as mesmas estruturas JSON. A API agora também oferece `PUT /chamados/{id}` (atualizar) e `DELETE /chamados/{id}` (excluir).
 
 ## Integrantes
 
@@ -31,7 +31,7 @@ Esta versão evolui o Trabalho 01: os chamados não ficam mais em coleções Jav
 | Contrato da API | `Chamado` era devolvido diretamente | Controller devolve `ChamadoResponse` (DTO); `ChamadoCreate` continua como DTO de entrada |
 | Geração de ID | `AtomicInteger` reiniciado a cada execução | `IDENTITY` do PostgreSQL, com a sequence ajustada para começar em 11 |
 | Persistência após reinício | Não existia | Os dados permanecem no volume do PostgreSQL |
-| PUT / DELETE | Não existiam | **Continuam sem implementação (a pedido)** |
+| PUT / DELETE | Não existiam | `PUT /chamados/{id}` (200) e `DELETE /chamados/{id}` (204), com 404 para ID inexistente |
 
 ## Como executar
 
@@ -115,7 +115,7 @@ Exemplo de resposta do `/resumo` (a chave do total continua sendo `total`, como 
 
 ## Testes e evidências
 
-- **[`docs/TESTES-JPA.md`](docs/TESTES-JPA.md)** — 16 requisições com requisição, código HTTP, resposta JSON e explicação, incluindo a verificação após reiniciar a aplicação.
+- **[`docs/TESTES-JPA.md`](docs/TESTES-JPA.md)** — 22 requisições com requisição, código HTTP, resposta JSON e explicação, incluindo a verificação após reiniciar a aplicação.
 - **[`docs/requisicoes-jpa.http`](docs/requisicoes-jpa.http)** — mesma sequência para a extensão REST Client do VS Code.
 - **[`CHAMADOS-JPA.postman_collection.json`](CHAMADOS-JPA.postman_collection.json)** — coleção Postman atualizada.
 - **`ChamadoControllerJpaTest`** — teste automatizado com H2 que cobre os status 200/201/404/400 e a chave `total`.
@@ -162,18 +162,18 @@ Os DTOs pertencem à camada de API:
 
 Separar entidade e DTO evita expor detalhes de persistência, impede que o cliente altere o identificador e permite que o contrato JSON evolua sem mexer no mapeamento do banco.
 
-### 5. Como funcionariam a atualização e a exclusão (não implementadas)
+### 5. Atualização e exclusão
 
-Conforme solicitado, `PUT /chamados/{id}` e `DELETE /chamados/{id}` **não foram implementados** nesta versão. Portanto, não há código de atualização nem exclusão, e o status `204 No Content` não é utilizado.
+`PUT /chamados/{id}` faz `repository.findById(id)`, altera os campos da entidade existente e chama `repository.save(...)`; como a entidade já tem ID, o `save` atualiza a linha, sem criar outro registro. Retorna 200 com `ChamadoResponse`, ou 404 se o ID não existir. Se `status` for omitido no corpo, o status atual é mantido.
 
-Caso fossem implementados seguindo as regras do enunciado, a atualização faria `repository.findById(id)`, alteraria os campos da entidade existente e chamaria `repository.save(...)` — o `save` com ID preenchido atualiza a linha existente, sem criar outro registro — retornando 200, ou 404 se o ID não existisse. A exclusão usaria `repository.deleteById(id)` após conferir a existência, retornando 204, ou 404 para ID inexistente.
+`DELETE /chamados/{id}` confere `repository.existsById(id)` e remove com `repository.deleteById(id)`, retornando 204, ou 404 para ID inexistente.
 
 ### 6. Códigos HTTP e regras mantidas
 
-- Consulta ou atualização realizada: **200** (atualização não implementada, conforme item anterior).
+- Consulta ou atualização realizada: **200**.
 - Chamado cadastrado: **201**.
-- Chamado excluído: **204** (não utilizado, pois a exclusão não foi implementada).
-- Chamado/ID inexistente em consulta: **404**.
+- Chamado excluído: **204**.
+- Chamado/ID inexistente em consulta, atualização ou exclusão: **404**.
 - Prioridade inválida no filtro: **400**, com a mensagem `Prioridade inválida: <valor>`.
 - Filtros e buscas sem resultado: **200** com `[]`, e não 404.
 - ID não numérico em `/chamados/{id}`: **400**, pela conversão automática do Spring.
@@ -218,5 +218,4 @@ CHAMADOS-JPA.postman_collection.json
 - **Acentos:** os filtros e a busca ignoram maiúsculas/minúsculas, mas não acentos; `?texto=funcionario` não encontra "funcionário".
 - **Enums no `POST`:** `prioridade` e `status` devem ser enviados em maiúsculas (`"ALTA"`, `"ABERTO"`). No filtro de prioridade, o texto é convertido para maiúsculas pelo controller.
 - **Validação de campos:** o `status` ausente recebe `ABERTO`; os demais campos seguem sem validação de Bean Validation, como no Trabalho 01.
-- **PUT/DELETE ausentes:** intencional, conforme a solicitação deste trabalho.
 - **Seed apenas no Docker:** se a aplicação for executada contra um PostgreSQL vazio sem aplicar `db/init/`, as rotas retornarão listas vazias até que dados sejam inseridos.

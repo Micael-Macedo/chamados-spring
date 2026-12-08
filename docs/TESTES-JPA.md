@@ -26,6 +26,12 @@ Evidências das requisições realizadas na API após a evolução para PostgreS
 | 14 | Verificar o resumo após o cadastro | `GET /chamados/resumo` | 200 OK |
 | 15 | Verificar os críticos após o cadastro | `GET /chamados/criticos` | 200 OK |
 | 16 | Verificar persistência após reiniciar a app | `GET /chamados/11` | 200 OK |
+| 17 | Atualizar um chamado | `PUT /chamados/11` | 200 OK |
+| 18 | Atualizar chamado inexistente | `PUT /chamados/99` | 404 Not Found |
+| 19 | Excluir um chamado | `DELETE /chamados/11` | 204 No Content |
+| 20 | Consultar o chamado excluído | `GET /chamados/11` | 404 Not Found |
+| 21 | Excluir chamado inexistente | `DELETE /chamados/99` | 404 Not Found |
+| 22 | Verificar o resumo após a exclusão | `GET /chamados/resumo` | 200 OK |
 
 ## Cobertura dos requisitos
 
@@ -40,6 +46,9 @@ Evidências das requisições realizadas na API após a evolução para PostgreS
 | ID inexistente → 404 | 3 |
 | Prioridade inválida → 400 | 7 |
 | Dados disponíveis após reinício | 16 |
+| Atualização com `save` sobre o registro existente (200) | 17 |
+| Exclusão com `deleteById` (204) | 19, 20, 22 |
+| ID inexistente → 404 em PUT e DELETE | 18, 21 |
 
 ## Dados iniciais (carregados por `db/init/02-data.sql`)
 
@@ -523,9 +532,153 @@ Content-Type: application/json
 
 ---
 
-## Operações não implementadas
+## Teste 17 — Atualizar um chamado
 
-Conforme solicitado, **PUT `/chamados/{id}` e DELETE `/chamados/{id}` não foram implementados**. O controller não declara esses mappings, portanto uma chamada a eles resulta em `405 Method Not Allowed`. Não há código de atualização nem exclusão nesta versão, e o código 204 não é utilizado.
+**Requisição**
+
+```http
+PUT http://localhost:8080/chamados/11
+Content-Type: application/json
+
+{
+  "titulo": "Servidor de arquivos em manutenção",
+  "solicitante": "Jaiana Santana",
+  "setor": "TI",
+  "prioridade": "MEDIA",
+  "status": "EM_ANDAMENTO"
+}
+```
+
+**Resposta**
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+```
+
+```json
+{
+  "id": 11,
+  "titulo": "Servidor de arquivos em manutenção",
+  "solicitante": "Jaiana Santana",
+  "setor": "TI",
+  "prioridade": "MEDIA",
+  "status": "EM_ANDAMENTO"
+}
+```
+
+**Explicação:** o controller busca o chamado com `repository.findById(11)`, altera os campos da entidade existente e chama `repository.save(...)`. Como a entidade já tem ID, o `save` faz `UPDATE` na mesma linha, sem criar outro registro. O `id` continua 11. Se `status` for omitido no corpo, o status atual é mantido.
+
+---
+
+## Teste 18 — Atualizar chamado inexistente
+
+**Requisição**
+
+```http
+PUT http://localhost:8080/chamados/99
+Content-Type: application/json
+
+{
+  "titulo": "Servidor de arquivos em manutenção",
+  "solicitante": "Jaiana Santana",
+  "setor": "TI",
+  "prioridade": "MEDIA",
+  "status": "EM_ANDAMENTO"
+}
+```
+
+**Resposta**
+
+```http
+HTTP/1.1 404
+```
+
+**Explicação:** `repository.findById(99)` não encontra registro e o controller lança `ResponseStatusException(NOT_FOUND)`. Nada é gravado no banco.
+
+---
+
+## Teste 19 — Excluir um chamado
+
+**Requisição**
+
+```http
+DELETE http://localhost:8080/chamados/11
+```
+
+**Resposta**
+
+```http
+HTTP/1.1 204
+```
+
+**Explicação:** o controller confirma a existência com `repository.existsById(11)` e remove a linha com `repository.deleteById(11)`. O 204 não tem corpo.
+
+---
+
+## Teste 20 — Consultar o chamado excluído
+
+**Requisição**
+
+```http
+GET http://localhost:8080/chamados/11
+```
+
+**Resposta**
+
+```http
+HTTP/1.1 404
+```
+
+**Explicação:** o chamado 11 não existe mais no banco, confirmando que a exclusão removeu o registro.
+
+---
+
+## Teste 21 — Excluir chamado inexistente
+
+**Requisição**
+
+```http
+DELETE http://localhost:8080/chamados/99
+```
+
+**Resposta**
+
+```http
+HTTP/1.1 404
+```
+
+**Explicação:** `repository.existsById(99)` retorna `false`, e o controller responde 404 sem tentar excluir.
+
+---
+
+## Teste 22 — Verificar o resumo após a exclusão
+
+**Requisição**
+
+```http
+GET http://localhost:8080/chamados/resumo
+```
+
+**Resposta**
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+```
+
+```json
+{
+  "abertos": 4,
+  "emAndamento": 3,
+  "resolvidos": 3,
+  "total": 10
+}
+```
+
+**Explicação:** o total voltou a 10, com os 10 chamados iniciais. O chamado 11 (que após o teste 17 estava `EM_ANDAMENTO`) saiu das contagens.
+
+---
 
 ## Como restaurar o cenário de teste
 
