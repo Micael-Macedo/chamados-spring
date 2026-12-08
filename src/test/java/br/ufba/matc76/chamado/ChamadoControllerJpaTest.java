@@ -137,6 +137,12 @@ class ChamadoControllerJpaTest {
         mockMvc.perform(get("/chamados/resumo"))
             .andExpect(jsonPath("$.total").value(3));
 
+        mockMvc.perform(get("/chamados"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(3))
+            .andExpect(jsonPath("$[0].id").value(1))
+            .andExpect(jsonPath("$[0].titulo").value("Impressora trocada"));
+
         mockMvc.perform(put("/chamados/99")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(corpo))
